@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Used Car Manager</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 950px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { margin-bottom: 1.5rem; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; margin-bottom: 0.5rem; }
+    label { display: flex; flex-direction: column; font-size: 0.9rem; gap: 0.25rem; }
+    input, select { padding: 0.45rem; font-size: 1rem; }
+    button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; }
+    .add-btn { grid-column: 1 / -1; margin-top: 0.5rem; }
+    #message { min-height: 1.4rem; color: #b00; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { border: 1px solid #ddd; padding: 0.5rem; text-align: left; font-size: 0.9rem; }
+    th { background: #f4f4f4; }
+  </style>
+</head>
+<body>
+  <h1>🚗 Used Car Manager</h1>
+
+  <h2>Add a car</h2>
+  <form id="car-form">
+    <label>Make (brand)<input name="make" required /></label>
+    <label>Model<input name="model" required /></label>
+    <label>Year<input name="year" type="number" min="1990" max="2026" value="2020" required /></label>
+    <label>Price (INR)<input name="price" type="number" min="1" value="500000" required /></label>
+    <label>Mileage (km)<input name="mileage_km" type="number" min="0" value="30000" required /></label>
+    <label>Fuel type
+      <select name="fuel_type">
+        <option>Petrol</option><option>Diesel</option><option>CNG</option>
+        <option>Electric</option><option>Hybrid</option>
+      </select>
+    </label>
+    <label>Transmission
+      <select name="transmission"><option>Manual</option><option>Automatic</option></select>
+    </label>
+    <label>Previous owners<input name="owners" type="number" min="1" max="10" value="1" required /></label>
+    <label>Registration city<input name="city" required /></label>
+    <button class="add-btn" type="submit">Add car</button>
+  </form>
+
+  <p id="message"></p>
+
+  <h2>All cars</h2>
+  <table id="cars-table">
+    <thead>
+      <tr>
+        <th>ID</th><th>Make</th><th>Model</th><th>Year</th><th>Price</th>
+        <th>Mileage</th><th>Fuel</th><th>Trans.</th><th>Owners</th><th>City</th><th></th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const form = document.getElementById("car-form");
+    const tbody = document.querySelector("#cars-table tbody");
+    const message = document.getElementById("message");
+
+    // Load all cars and draw the table
+    async function loadCars() {
+      const res = await fetch("/cars");
+      const cars = await res.json();
+      tbody.innerHTML = "";
+      if (cars.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11">No cars yet. Add one above.</td></tr>';
+        return;
+      }
+      for (const c of cars) {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${c.id}</td><td>${c.make}</td><td>${c.model}</td><td>${c.year}</td>
+          <td>${c.price}</td><td>${c.mileage_km}</td><td>${c.fuel_type}</td>
+          <td>${c.transmission}</td><td>${c.owners}</td><td>${c.city}</td>
+          <td><button onclick="deleteCar(${c.id})">Delete</button></td>`;
+        tbody.appendChild(row);
+      }
+    }
+
+    // Add a car
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      message.textContent = "";
+      const payload = {
+        make: form.make.value,
+        model: form.model.value,
+        year: Number(form.year.value),
+        price: Number(form.price.value),
+        mileage_km: Number(form.mileage_km.value),
+        fuel_type: form.fuel_type.value,
+        transmission: form.transmission.value,
+        owners: Number(form.owners.value),
+        city: form.city.value,
+      };
+      const res = await fetch("/cars", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        form.reset();
+        loadCars();
+      } else {
+        const err = await res.json();
+        message.textContent = "Error: " + JSON.stringify(err);
+      }
+    });
+
+    // Delete a car
+    async function deleteCar(id) {
+      const res = await fetch("/cars/" + id, { method: "DELETE" });
+      if (res.ok) loadCars();
+    }
+
+    loadCars();
+  </script>
+</body>
+</html>
